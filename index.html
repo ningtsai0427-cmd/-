@@ -1328,7 +1328,7 @@ body{font-family:'Noto Sans TC',sans-serif;background:var(--white);color:var(--t
 
 <script>
 const ADMIN_EMAIL = 'nxx9787@gmail.com';
-const ADMIN_PW    = '1010427tsaining';
+const ADMIN_PW_HASH = 'c294511cee932c53b533b6513dc36aea67e05234a88745518d134b1d5b96ce49'; // SHA-256
 let isAdmin = false;
 
 // ── Article data ──
@@ -1416,11 +1416,10 @@ function loadAutoLogin() {
     if (!saved) return;
     if (saved.type === 'admin') {
       document.getElementById('inp-email').value = saved.email || '';
-      document.getElementById('inp-pw').value    = saved.pw    || '';
       document.getElementById('auto-login-chk').checked = true;
       document.getElementById('auto-login-badge').classList.add('show');
-      // auto-enter
-      enterSite(saved.email, true);
+      // auto-enter (compare stored hash)
+      if (saved.pwHash === ADMIN_PW_HASH) enterSite(saved.email, true);
     } else if (saved.type === 'guest') {
       document.getElementById('inp-gname').value = saved.name || '訪客';
       document.getElementById('auto-guest-chk').checked = true;
@@ -1455,15 +1454,22 @@ document.getElementById('auto-guest-chk').addEventListener('change', function() 
   document.getElementById('auto-guest-badge').classList.toggle('show', this.checked);
 });
 
-function doLogin() {
+async function hashPw(pw) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function doLogin() {
   const email = document.getElementById('inp-email').value.trim().toLowerCase();
   const pw    = document.getElementById('inp-pw').value;
   const err   = document.getElementById('lerror');
   if (!email||!pw){err.textContent='請填寫帳號與密碼。';err.classList.add('show');return;}
 
-  if (email===ADMIN_EMAIL && pw===ADMIN_PW) {
+  const pwHash = await hashPw(pw);
+
+  if (email===ADMIN_EMAIL && pwHash===ADMIN_PW_HASH) {
     if (document.getElementById('auto-login-chk').checked) {
-      saveAutoLogin('admin', { email, pw });
+      saveAutoLogin('admin', { email, pwHash });
     } else {
       clearAutoLogin();
     }
